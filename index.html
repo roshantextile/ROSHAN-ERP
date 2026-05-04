@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roshan Textile ERP v7.9.1 - Professional Reporting</title>
+    
+    <!-- Dependencies -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        
+        .header-brand {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+        }
+
+        .card-shadow {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .table-sticky thead th {
+            position: sticky;
+            top: 0;
+            background: #f1f5f9;
+            z-index: 10;
+        }
+
+        #editModal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.7);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body class="p-2 md:p-6">
+
+    <!-- Top Navigation / Header -->
+    <header class="header-brand text-white p-6 rounded-xl shadow-2xl mb-8 flex flex-col md:flex-row items-center justify-between">
+        <div class="flex items-center gap-5">
+            <div class="bg-white p-3 rounded-lg shadow-inner">
+                <span class="text-blue-900 font-extrabold text-3xl">RTI</span>
+            </div>
+            <div>
+                <h1 class="text-2xl font-bold tracking-tight">ROSHAN TEXTILE INDUSTRIES</h1>
+                <p class="text-blue-200 text-sm opacity-90 uppercase tracking-widest">Production Management System v7.9.1</p>
+            </div>
+        </div>
+        <div class="mt-5 md:mt-0 flex gap-4">
+            <button onclick="backupData()" class="bg-white/10 hover:bg-white/20 px-5 py-2 rounded-lg text-sm font-semibold border border-white/30 transition-all">Download Backup</button>
+            <label class="bg-white/10 hover:bg-white/20 px-5 py-2 rounded-lg text-sm font-semibold border border-white/30 cursor-pointer transition-all">
+                Restore Data <input type="file" onchange="restoreData(event)" class="hidden">
+            </label>
+        </div>
+    </header>
+
+    <!-- Dashboard Stats -->
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+        <div class="bg-white p-5 rounded-xl border-t-4 border-blue-600 card-shadow">
+            <p class="text-slate-400 text-[10px] font-bold uppercase mb-1">Total Entries</p>
+            <p id="d_jobs" class="text-2xl font-bold text-slate-800">0</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border-t-4 border-slate-600 card-shadow">
+            <p class="text-slate-400 text-[10px] font-bold uppercase mb-1">Customers</p>
+            <p id="d_customers" class="text-2xl font-bold text-slate-800">0</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border-t-4 border-emerald-600 card-shadow">
+            <p class="text-slate-400 text-[10px] font-bold uppercase mb-1">Total Received</p>
+            <p id="d_received" class="text-2xl font-bold text-emerald-600">0</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border-t-4 border-rose-600 card-shadow">
+            <p class="text-slate-400 text-[10px] font-bold uppercase mb-1">Total Delivered</p>
+            <p id="d_delivered" class="text-2xl font-bold text-rose-600">0</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border-t-4 border-blue-800 card-shadow col-span-2 lg:col-span-1">
+            <p class="text-slate-400 text-[10px] font-bold uppercase mb-1">Current Balance</p>
+            <p id="d_balance" class="text-2xl font-bold text-blue-900">0</p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        <!-- Sidebar: Form & Exports -->
+        <div class="lg:col-span-3 space-y-6">
+            <!-- Add Entry Form -->
+            <div class="bg-white p-6 rounded-xl card-shadow border-l-4 border-blue-600">
+                <h3 class="font-bold text-slate-700 mb-5 flex items-center gap-2 border-b pb-3 uppercase text-xs tracking-wider">
+                    Add New Entry
+                </h3>
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 uppercase">Date</label>
+                        <input id="date" type="date" class="w-full mt-1 p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 transition-all">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 uppercase">Customer Name</label>
+                        <input id="customer" placeholder="Customer Name" list="custList" class="w-full mt-1 p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                        <datalist id="custList"></datalist>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-400 uppercase">Job Number</label>
+                            <input id="job" placeholder="JB-001" class="w-full mt-1 p-2.5 bg-blue-50 border border-blue-100 rounded-lg text-sm font-bold text-blue-800 uppercase">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-400 uppercase">P.O NO</label>
+                            <input id="pono" placeholder="PO-00" class="w-full mt-1 p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm uppercase">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 uppercase">Challan Number</label>
+                        <input id="challan" placeholder="CH-000" class="w-full mt-1 p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="text-[10px] font-bold text-emerald-600 uppercase">Received</label>
+                            <input id="received" type="number" value="0" class="w-full mt-1 p-2.5 bg-emerald-50 border border-emerald-100 rounded-lg text-sm font-bold text-emerald-700">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-rose-600 uppercase">Delivered</label>
+                            <input id="delivered" type="number" value="0" class="w-full mt-1 p-2.5 bg-rose-50 border border-rose-100 rounded-lg text-sm font-bold text-rose-700">
+                        </div>
+                    </div>
+                    <button onclick="addEntry()" class="w-full bg-slate-900 hover:bg-black text-white font-bold py-3 rounded-lg shadow-lg transition-all mt-2">SAVE DATA</button>
+                </div>
+            </div>
+            
+            <!-- Export Tools -->
+            <div class="bg-slate-800 p-6 rounded-xl card-shadow text-white">
+                <h3 class="font-bold text-xs uppercase tracking-widest mb-4 opacity-60">Reporting Center</h3>
+                <div class="grid grid-cols-1 gap-3">
+                    <button onclick="exportPDF('all')" class="bg-slate-700 hover:bg-slate-600 p-3 rounded-lg text-xs font-bold transition-all flex items-center justify-between">
+                        FULL REPORT (PDF)
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </button>
+                    <button onclick="exportPDF('search')" class="bg-blue-600 hover:bg-blue-500 p-3 rounded-lg text-xs font-bold transition-all flex items-center justify-between">
+                        SEARCH RESULT (PDF)
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </button>
+                    <button onclick="exportExcel()" class="bg-emerald-600 hover:bg-emerald-500 p-3 rounded-lg text-xs font-bold transition-all flex items-center justify-between">
+                        EXCEL EXPORT
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content: Filters & Table -->
+        <div class="lg:col-span-9 space-y-6">
+            
+            <!-- Search & Filter Bar -->
+            <div class="bg-white p-5 rounded-xl card-shadow border-t-4 border-blue-900">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 uppercase mb-1 block tracking-widest">Start Date</label>
+                        <input id="startDate" type="date" onchange="runSearch()" class="w-full p-2.5 border rounded-lg text-sm bg-slate-50">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 uppercase mb-1 block tracking-widest">End Date</label>
+                        <input id="endDate" type="date" onchange="runSearch()" class="w-full p-2.5 border rounded-lg text-sm bg-slate-50">
+                    </div>
+                    <div class="md:col-span-1">
+                        <label class="text-[10px] font-bold text-slate-400 uppercase mb-1 block tracking-widest">Customer</label>
+                        <input id="searchCustomer" onkeyup="runSearch()" placeholder="Filter by Name" class="w-full p-2.5 border rounded-lg text-sm bg-blue-50/50 font-bold">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 uppercase mb-1 block tracking-widest">Job / P.O #</label>
+                        <input id="searchJob" onkeyup="runSearch()" placeholder="Job or PO" class="w-full p-2.5 border rounded-lg text-sm bg-slate-50">
+                    </div>
+                </div>
+                <div class="mt-4 flex justify-between items-center border-t border-slate-100 pt-3">
+                    <button onclick="resetFilters()" class="text-xs font-bold text-slate-400 hover:text-blue-600 transition-all uppercase tracking-tighter">Clear Filters</button>
+                    <div id="searchSummary" class="text-xs font-bold py-1.5 px-4 bg-slate-900 text-white rounded-md shadow-sm"></div>
+                </div>
+            </div>
+
+            <!-- Data Table -->
+            <div class="bg-white rounded-xl card-shadow overflow-hidden border border-slate-100">
+                <div class="max-h-[600px] overflow-y-auto">
+                    <table class="w-full text-left table-sticky border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50">
+                                <th class="p-4 text-[10px] font-bold text-slate-400 uppercase border-b">Date</th>
+                                <th class="p-4 text-[10px] font-bold text-slate-400 uppercase border-b">Customer</th>
+                                <th class="p-4 text-[10px] font-bold text-slate-400 uppercase border-b">Job #</th>
+                                <th class="p-4 text-[10px] font-bold text-slate-400 uppercase border-b">P.O NO</th>
+                                <th class="p-4 text-[10px] font-bold text-slate-400 uppercase border-b">Challan</th>
+                                <th class="p-4 text-[10px] font-bold text-slate-400 uppercase border-b text-center">Recv</th>
+                                <th class="p-4 text-[10px] font-bold text-slate-400 uppercase border-b text-center">Delv</th>
+                                <th class="p-4 text-[10px] font-bold text-slate-400 uppercase border-b text-center">Balance</th>
+                                <th class="p-4 text-[10px] font-bold text-slate-400 uppercase border-b text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="divide-y divide-slate-100">
+                            <!-- Rows go here -->
+                        </tbody>
+                        <tfoot id="tableFooter" class="bg-slate-900 text-white font-bold">
+                            <!-- Footer totals go here -->
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Edit Popup -->
+    <div id="editModal">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-md border border-slate-100">
+            <h3 class="text-xl font-bold text-slate-800 mb-6 flex items-center justify-between border-b pb-4">
+                Update Record
+                <span id="editJobTitle" class="text-sm bg-blue-100 text-blue-700 px-3 py-1 rounded-full uppercase"></span>
+            </h3>
+            <input type="hidden" id="editId">
+            <div class="space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 uppercase">Date</label>
+                        <input id="editDate" type="date" class="w-full p-2.5 border rounded-lg text-sm bg-slate-50">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 uppercase">Job #</label>
+                        <input id="editJob" class="w-full p-2.5 border rounded-lg text-sm font-bold uppercase">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 uppercase">P.O NO</label>
+                        <input id="editPono" class="w-full p-2.5 border rounded-lg text-sm uppercase">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 uppercase">Challan</label>
+                        <input id="editChallan" class="w-full p-2.5 border rounded-lg text-sm">
+                    </div>
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-slate-400 uppercase">Customer Name</label>
+                    <input id="editCustomer" class="w-full p-2.5 border rounded-lg text-sm font-bold">
+                </div>
+                <div class="grid grid-cols-2 gap-4 pt-2">
+                    <div>
+                        <label class="text-[10px] font-bold text-emerald-600 uppercase">Received</label>
+                        <input id="editReceived" type="number" class="w-full p-2.5 bg-emerald-50 border-emerald-100 border rounded-lg text-sm font-bold">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-rose-600 uppercase">Delivered</label>
+                        <input id="editDelivered" type="number" class="w-full p-2.5 bg-rose-50 border-rose-100 border rounded-lg text-sm font-bold">
+                    </div>
+                </div>
+                <div class="flex gap-4 mt-8 pt-4">
+                    <button onclick="closeEdit()" class="flex-1 bg-slate-100 text-slate-600 py-3 rounded-xl font-bold hover:bg-slate-200 transition-all uppercase text-xs">Cancel</button>
+                    <button onclick="saveEdit()" class="flex-1 bg-blue-900 text-white py-3 rounded-xl font-bold hover:bg-black shadow-lg transition-all uppercase text-xs">Update</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global State
+        let allEntries = JSON.parse(localStorage.getItem("roshan_erp_data_v79_1")) || [];
+        let filteredEntries = [];
+
+        window.onload = () => {
+            document.getElementById('date').valueAsDate = new Date();
+            updateCustomerList();
+            renderAll();
+        };
+
+        function persist() {
+            localStorage.setItem("roshan_erp_data_v79_1", JSON.stringify(allEntries));
+            updateCustomerList();
+        }
+
+        function updateCustomerList() {
+            const list = document.getElementById('custList');
+            const names = [...new Set(allEntries.map(e => e.customer))].sort();
+            list.innerHTML = names.map(n => `<option value="${n}">`).join('');
+        }
+
+        function addEntry() {
+            const entry = {
+                id: Date.now(),
+                date: document.getElementById('date').value,
+                customer: document.getElementById('customer').value.trim(),
+                job: document.getElementById('job').value.trim().toUpperCase(),
+                pono: document.getElementById('pono').value.trim().toUpperCase() || '-',
+                challan: document.getElementById('challan').value.trim() || '-',
+                received: Number(document.getElementById('received').value) || 0,
+                delivered: Number(document.getElementById('delivered').value) || 0
+            };
+
+            if(!entry.date || !entry.customer || !entry.job) {
+                alert("Please fill Date, Customer and Job #");
+                return;
+            }
+
+            allEntries.push(entry);
+            persist();
+            
+            // Clean inputs
+            document.getElementById('job').value = "";
+            document.getElementById('pono').value = "";
+            document.getElementById('received').value = 0;
+            document.getElementById('delivered').value = 0;
+            
+            renderAll();
+        }
+
+        function renderAll() {
+            runSearch();
+            updateDashboard();
+        }
+
+        function runSearch() {
+            const sDate = document.getElementById('startDate').value;
+            const eDate = document.getElementById('endDate').value;
+            const cFilter = document.getElementById('searchCustomer').value.toLowerCase();
+            const jFilter = document.getElementById('searchJob').value.toLowerCase();
+
+            filteredEntries = allEntries.filter(e => {
+                const matchDate = (!sDate || e.date >= sDate) && (!eDate || e.date <= eDate);
+                const matchCust = e.customer.toLowerCase().includes(cFilter);
+                const matchJob = e.job.toLowerCase().includes(jFilter) || (e.pono && e.pono.toLowerCase().includes(jFilter));
+                return matchDate && matchCust && matchJob;
+            });
+
+            // Sorting: If customer search active, sort by customer first (XL style)
+            if(cFilter) {
+                filteredEntries.sort((a,b) => a.customer.localeCompare(b.customer) || new Date(a.date) - new Date(b.date));
+            } else {
+                filteredEntries.sort((a,b) => new Date(b.date) - new Date(a.date));
+            }
+
+            drawTable();
+        }
+
+        function drawTable() {
+            const tbody = document.getElementById('tableBody');
+            const tfooter = document.getElementById('tableFooter');
+            tbody.innerHTML = "";
+
+            let sumRec = 0;
+            let sumDel = 0;
+
+            filteredEntries.forEach(entry => {
+                sumRec += entry.received;
+                sumDel += entry.delivered;
+
+                // Job Specific Balance
+                let jobRecords = allEntries.filter(item => item.job === entry.job && item.date <= entry.date);
+                let currentJobBal = jobRecords.reduce((acc, curr) => acc + (curr.received - curr.delivered), 0);
+
+                const row = `
+                    <tr class="hover:bg-blue-50/50 transition-colors">
+                        <td class="p-4 text-[11px] text-slate-500 font-medium">${entry.date}</td>
+                        <td class="p-4 text-sm font-bold text-slate-800">${entry.customer}</td>
+                        <td class="p-4 text-sm font-extrabold text-blue-800">${entry.job}</td>
+                        <td class="p-4 text-xs font-semibold text-slate-500">${entry.pono}</td>
+                        <td class="p-4 text-xs text-slate-600">${entry.challan}</td>
+                        <td class="p-4 text-center font-bold text-emerald-600">${entry.received || '-'}</td>
+                        <td class="p-4 text-center font-bold text-rose-600">${entry.delivered || '-'}</td>
+                        <td class="p-4 text-center font-bold ${currentJobBal < 0 ? 'text-rose-500' : 'text-slate-900'}">${currentJobBal}</td>
+                        <td class="p-4 text-right">
+                            <div class="flex justify-end gap-3">
+                                <button onclick="openEdit(${entry.id})" class="text-blue-500 hover:text-blue-800"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg></button>
+                                <button onclick="removeEntry(${entry.id})" class="text-slate-300 hover:text-rose-600"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+
+            tfooter.innerHTML = `
+                <tr>
+                    <td colspan="5" class="p-4 text-right text-[10px] uppercase tracking-widest text-slate-400">Total Filtered Summary</td>
+                    <td class="p-4 text-center text-emerald-400 text-lg">${sumRec}</td>
+                    <td class="p-4 text-center text-rose-400 text-lg">${sumDel}</td>
+                    <td class="p-4 text-center text-blue-200 text-lg">${sumRec - sumDel}</td>
+                    <td></td>
+                </tr>
+            `;
+
+            document.getElementById('searchSummary').innerText = `TOTAL RECV: ${sumRec} | TOTAL DELV: ${sumDel} | BALANCE: ${sumRec - sumDel}`;
+        }
+
+        function updateDashboard() {
+            let totalR = 0, totalD = 0;
+            const customers = new Set();
+            allEntries.forEach(e => {
+                totalR += e.received;
+                totalD += e.delivered;
+                customers.add(e.customer);
+            });
+
+            document.getElementById('d_jobs').innerText = allEntries.length;
+            document.getElementById('d_customers').innerText = customers.size;
+            document.getElementById('d_received').innerText = totalR.toLocaleString();
+            document.getElementById('d_delivered').innerText = totalD.toLocaleString();
+            document.getElementById('d_balance').innerText = (totalR - totalD).toLocaleString();
+        }
+
+        function resetFilters() {
+            document.getElementById('startDate').value = "";
+            document.getElementById('endDate').value = "";
+            document.getElementById('searchCustomer').value = "";
+            document.getElementById('searchJob').value = "";
+            renderAll();
+        }
+
+        // PDF Logic Upgrade
+        function exportPDF(mode) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('l', 'mm', 'a4');
+            const data = mode === 'search' ? filteredEntries : allEntries;
+
+            // Company Header Design
+            doc.setFillColor(15, 23, 42); // Navy Blue
+            doc.rect(0, 0, 297, 40, 'F');
+            
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(24);
+            doc.setFont("helvetica", "bold");
+            doc.text("ROSHAN TEXTILE INDUSTRIES", 14, 20);
+            
+            doc.setFontSize(10);
+            doc.setFont("helvetica", "normal");
+            doc.text(`Production Report - ${mode === 'search' ? 'Filtered View' : 'Master Database'}`, 14, 28);
+            doc.text(`Report Date: ${new Date().toLocaleDateString()}`, 250, 28);
+
+            // Calculation for Summary
+            let sumRec = 0, sumDel = 0;
+            const tableRows = data.map(e => {
+                sumRec += e.received;
+                sumDel += e.delivered;
+                return [
+                    e.date, 
+                    e.customer.toUpperCase(), 
+                    e.job, 
+                    e.pono, 
+                    e.challan, 
+                    e.received || '0', 
+                    e.delivered || '0', 
+                    (e.received - e.delivered)
+                ];
+            });
+
+            doc.autoTable({
+                startY: 45,
+                head: [['Date', 'Customer Name', 'Job Number', 'P.O Number', 'Challan', 'Received', 'Delivered', 'Bal']],
+                body: tableRows,
+                headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
+                bodyStyles: { fontSize: 9, halign: 'center' },
+                columnStyles: { 
+                    1: { halign: 'left', fontStyle: 'bold' },
+                    2: { textColor: [30, 58, 138], fontStyle: 'bold' }
+                },
+                alternateRowStyles: { fillColor: [248, 250, 252] },
+                margin: { top: 45 }
+            });
+
+            // Summary Section at the end
+            const finalY = doc.lastAutoTable.finalY + 10;
+            doc.setFillColor(241, 245, 249);
+            doc.rect(190, finalY, 93, 35, 'F');
+            
+            doc.setTextColor(51, 65, 85);
+            doc.setFontSize(11);
+            doc.setFont("helvetica", "bold");
+            
+            doc.text("REPORT SUMMARY", 195, finalY + 8);
+            doc.setFontSize(9);
+            doc.setFont("helvetica", "normal");
+            doc.text(`Total Received:`, 195, finalY + 16);
+            doc.text(sumRec.toString(), 265, finalY + 16, {align: 'right'});
+            
+            doc.text(`Total Delivered:`, 195, finalY + 22);
+            doc.text(sumDel.toString(), 265, finalY + 22, {align: 'right'});
+            
+            doc.setDrawColor(203, 213, 225);
+            doc.line(195, finalY + 25, 278, finalY + 25);
+            
+            doc.setFontSize(10);
+            doc.setFont("helvetica", "bold");
+            doc.text(`NET BALANCE:`, 195, finalY + 31);
+            doc.setTextColor(30, 58, 138);
+            doc.text((sumRec - sumDel).toString(), 265, finalY + 31, {align: 'right'});
+
+            doc.save(`RTI_Production_${mode}_${Date.now()}.pdf`);
+        }
+
+        // Edit Functions
+        function openEdit(id) {
+            const entry = allEntries.find(e => e.id === id);
+            if(!entry) return;
+            document.getElementById('editId').value = entry.id;
+            document.getElementById('editDate').value = entry.date;
+            document.getElementById('editCustomer').value = entry.customer;
+            document.getElementById('editJob').value = entry.job;
+            document.getElementById('editJobTitle').innerText = entry.job;
+            document.getElementById('editPono').value = entry.pono === '-' ? '' : entry.pono;
+            document.getElementById('editChallan').value = entry.challan === '-' ? '' : entry.challan;
+            document.getElementById('editReceived').value = entry.received;
+            document.getElementById('editDelivered').value = entry.delivered;
+            document.getElementById('editModal').style.display = 'flex';
+        }
+
+        function closeEdit() { document.getElementById('editModal').style.display = 'none'; }
+
+        function saveEdit() {
+            const id = Number(document.getElementById('editId').value);
+            const idx = allEntries.findIndex(e => e.id === id);
+            if(idx !== -1) {
+                allEntries[idx] = {
+                    id: id,
+                    date: document.getElementById('editDate').value,
+                    customer: document.getElementById('editCustomer').value.trim(),
+                    job: document.getElementById('editJob').value.trim().toUpperCase(),
+                    pono: document.getElementById('editPono').value.trim().toUpperCase() || '-',
+                    challan: document.getElementById('editChallan').value.trim() || '-',
+                    received: Number(document.getElementById('editReceived').value) || 0,
+                    delivered: Number(document.getElementById('editDelivered').value) || 0
+                };
+                persist(); closeEdit(); renderAll();
+            }
+        }
+
+        function removeEntry(id) {
+            if(confirm("Permanently delete this record?")) {
+                allEntries = allEntries.filter(e => e.id !== id);
+                persist(); renderAll();
+            }
+        }
+
+        function backupData() {
+            const dataStr = JSON.stringify(allEntries);
+            const blob = new Blob([dataStr], {type: "application/json"});
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `RTI_Backup_${new Date().toISOString().split('T')[0]}.json`;
+            link.click();
+        }
+
+        function restoreData(event) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if(Array.isArray(data)) {
+                        allEntries = data; persist(); renderAll();
+                        alert("Data Restored!");
+                    }
+                } catch(err) { alert("Error reading backup."); }
+            };
+            reader.readAsText(event.target.files[0]);
+        }
+
+        function exportExcel() {
+            const worksheet = XLSX.utils.json_to_sheet(filteredEntries);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Production");
+            XLSX.writeFile(workbook, "RTI_Production_Data.xlsx");
+        }
+    </script>
+</body>
+</html>
